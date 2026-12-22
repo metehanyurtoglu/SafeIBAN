@@ -8,8 +8,6 @@ public static class IbanValidator
         EmbeddedJson.Read<Dictionary<string, string>>("countries.json")
             .ToDictionary(entry => entry.Key, entry => BbanFormat.Parse(entry.Value));
 
-    public static IReadOnlyCollection<string> SupportedCountries => Formats.Keys;
-
     public static IbanResult Validate(string? input)
     {
         var iban = Normalize(input);
