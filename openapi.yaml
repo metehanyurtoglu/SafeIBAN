@@ -1,0 +1,137 @@
+openapi: 3.0.3
+info:
+  title: SafeIBAN
+  version: "1.0"
+  description: Checks IBANs from over 100 countries and resolves Turkish bank details.
+servers:
+  - url: http://localhost:7226
+security:
+  - functionKey: []
+paths:
+  /v1/ibans/validate:
+    post:
+      operationId: validateIban
+      summary: Validate one IBAN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [iban]
+              properties:
+                iban: { type: string, example: TR33 0006 1005 1978 6457 8413 26 }
+      responses:
+        "200":
+          description: The result. An invalid IBAN is also a 200 response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IbanResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /v1/ibans/validate-batch:
+    post:
+      operationId: validateIbans
+      summary: Validate up to 100 IBANs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ibans]
+              properties:
+                ibans:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: { type: string }
+      responses:
+        "200":
+          description: One result per IBAN, in the order of the request.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/IbanResult" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /v1/transfers/check:
+    post:
+      operationId: checkTransfer
+      summary: Compare the banks of two IBANs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, destination]
+              properties:
+                source: { type: string }
+                destination: { type: string }
+      responses:
+        "200":
+          description: The kind of transfer. It is missing when either IBAN is invalid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  source: { $ref: "#/components/schemas/IbanResult" }
+                  destination: { $ref: "#/components/schemas/IbanResult" }
+                  kind: { type: string, enum: [sameBank, domestic, international] }
+                  fastAvailable: { type: boolean }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /v1/banks:
+    get:
+      operationId: listBanks
+      summary: List the known Turkish institutions
+      responses:
+        "200":
+          description: Banks, electronic money institutions and PTT.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Bank" }
+  /health:
+    get:
+      operationId: health
+      summary: Check that the service is running
+      security: []
+      responses:
+        "200": { description: The service is running. }
+components:
+  securitySchemes:
+    functionKey: { type: apiKey, in: header, name: x-functions-key }
+  responses:
+    BadRequest:
+      description: The body is missing or cannot be read.
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            properties:
+              title: { type: string }
+              status: { type: integer }
+              detail: { type: string }
+  schemas:
+    IbanResult:
+      type: object
+      required: [isValid]
+      properties:
+        isValid: { type: boolean }
+        error:
+          type: string
+          enum: [empty, unsupportedCountry, invalidLength, invalidStructure, invalidChecksum]
+        country: { type: string, example: TR }
+        formatted: { type: string }
+        bankCode: { type: string, description: Turkish IBANs only. }
+        accountNumber: { type: string, description: Turkish IBANs only. }
+        bank: { $ref: "#/components/schemas/Bank" }
+    Bank:
+      type: object
+      properties:
+        code: { type: string, example: "00064" }
+        name: { type: string }
+        type: { type: string, enum: [bank, participationBank, eMoney, post] }
+        fast: { type: boolean, description: Takes part in the FAST instant payment system. }
