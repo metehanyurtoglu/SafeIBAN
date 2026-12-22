@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/SafeIban.Core/SafeIban.Core.csproj" />
+  <Project Path="src/SafeIban.Functions/SafeIban.Functions.csproj" />
+  <Project Path="tests/SafeIban.Tests/SafeIban.Tests.csproj" />
+</Solution>
